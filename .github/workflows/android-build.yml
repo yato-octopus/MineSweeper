@@ -15,6 +15,9 @@ on:
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,3 +47,18 @@ jobs:
           name: MineSweeper-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" android/app/build/outputs/apk/debug/app-debug.apk --clobber
+          else
+            gh release create "$TAG" android/app/build/outputs/apk/debug/app-debug.apk \
+              --title "Android版 マインスイーパー（最新ビルド）" \
+              --notes "下の \`app-debug.apk\` をタップしてダウンロードし、そのままインストールできます（ZIP展開不要）。" \
+              --target "${{ github.sha }}"
+          fi
